@@ -1,0 +1,67 @@
+---
+interface Props {
+  slug: string;
+}
+const { slug } = Astro.props;
+---
+
+<section class="comments" data-slug={slug}>
+  <h3>Comments</h3>
+  <ul id="comment-list"><li>Loading comments...</li></ul>
+
+  <form id="comment-form">
+    <input type="text" name="author" placeholder="Your name" required maxlength="60" />
+    <textarea name="body" placeholder="Write a comment..." required maxlength="2000" rows="4"></textarea>
+    <button type="submit">Post Comment</button>
+    <p id="comment-status"></p>
+  </form>
+</section>
+
+<script>
+  const section = document.querySelector('.comments') as HTMLElement;
+  const slug = section?.dataset.slug || '';
+  const list = document.getElementById('comment-list')!;
+  const form = document.getElementById('comment-form') as HTMLFormElement;
+  const status = document.getElementById('comment-status')!;
+
+  async function loadComments() {
+    const res = await fetch(`/api/comments?slug=${encodeURIComponent(slug)}`);
+    const items = await res.json();
+    list.innerHTML = items.length ? '' : '<li>No comments yet.</li>';
+    for (const item of items) {
+      const li = document.createElement('li');
+      const strong = document.createElement('strong');
+      strong.textContent = `${item.author} (${item.created_at}): `;
+      const span = document.createElement('span');
+      span.textContent = item.body;
+      li.append(strong, span);
+      list.appendChild(li);
+    }
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    status.textContent = 'Posting...';
+    const formData = new FormData(form);
+    const res = await fetch('/api/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug,
+        author: formData.get('author'),
+        body: formData.get('body'),
+      }),
+    });
+
+    if (res.ok) {
+      form.reset();
+      status.textContent = 'Comment posted!';
+      await loadComments();
+    } else {
+      status.textContent = 'Failed to post comment.';
+    }
+  });
+
+  loadComments();
+</script>
+
