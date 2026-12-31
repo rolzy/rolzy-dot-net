@@ -1,4 +1,6 @@
 ---
+import { TURNSTILE_SITE_KEY } from '../consts';
+
 interface Props {
   slug: string;
 }
@@ -12,10 +14,13 @@ const { slug } = Astro.props;
   <form id="comment-form">
     <input type="text" name="author" placeholder="Your name" required maxlength="60" />
     <textarea name="body" placeholder="Write a comment..." required maxlength="2000" rows="4"></textarea>
+    <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY}></div>
     <button type="submit">Post Comment</button>
     <p id="comment-status"></p>
   </form>
 </section>
+
+<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 
 <script>
   const section = document.querySelector('.comments') as HTMLElement;
@@ -25,8 +30,16 @@ const { slug } = Astro.props;
   const status = document.getElementById('comment-status')!;
 
   async function loadComments() {
-    const res = await fetch(`/api/comments?slug=${encodeURIComponent(slug)}`);
-    const items = await res.json();
+    let items;
+    try {
+      const res = await fetch(`/api/comments?slug=${encodeURIComponent(slug)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      items = await res.json();
+    } catch (err) {
+      console.error('Failed to load comments', err);
+      list.innerHTML = '<li>Could not load comments.</li>';
+      return;
+    }
     list.innerHTML = items.length ? '' : '<li>No comments yet.</li>';
     for (const item of items) {
       const li = document.createElement('li');
@@ -41,8 +54,13 @@ const { slug } = Astro.props;
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    status.textContent = 'Posting...';
     const formData = new FormData(form);
+    const token = formData.get('cf-turnstile-response');
+    if (!token) {
+      status.textContent = 'Please complete the captcha first.';
+      return;
+    }
+    status.textContent = 'Posting...';
     const res = await fetch('/api/comments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -50,8 +68,11 @@ const { slug } = Astro.props;
         slug,
         author: formData.get('author'),
         body: formData.get('body'),
+        token,
       }),
     });
+    // Tokens are single use, so get a fresh one for the next attempt.
+    (window as any).turnstile?.reset();
 
     if (res.ok) {
       form.reset();
