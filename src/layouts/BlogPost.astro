@@ -78,6 +78,7 @@ const { title, description, pubDate, updatedDate, heroImage } = Astro.props;
 					<slot />
 				</div>
 			</article>
+			<Comments slug={Astro.url.pathname} />
 		</main>
 		<Footer />
 	</body>
