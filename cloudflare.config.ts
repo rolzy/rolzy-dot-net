@@ -9,6 +9,10 @@ export default defineConfig({
 		entrypoint,
 		env: {
 			ASSETS: bindings.assets(),
+			DB: bindings.d1({
+				id: '2013f62d-aad5-4be1-aac2-f4f344a9a26d',
+				name: 'rolzy-comments',
+			}),
 		},
 		observability: {
 			enabled: true,
